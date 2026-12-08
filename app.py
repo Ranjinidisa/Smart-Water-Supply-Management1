@@ -489,6 +489,7 @@ def resident_dashboard():
 
     # ---------------- TRACK COMPLAINTS ----------------
 
+    
     with tabs[3]:
 
         st.subheader("Track My Complaints")
@@ -504,25 +505,34 @@ def resident_dashboard():
                 w.full_name AS assigned_worker
             FROM complaints c
 
+            LEFT JOIN (
+                SELECT
+                    complaint_id,
+                    MAX(assignment_id) AS latest_assignment_id
+                FROM worker_assignments
+                GROUP BY complaint_id
+            ) latest_wa
+                ON latest_wa.complaint_id = c.complaint_id
+
             LEFT JOIN worker_assignments wa
-                ON wa.assignment_id=(
-                    SELECT MAX(x.assignment_id)
-                    FROM worker_assignments x
-                    WHERE x.complaint_id=c.complaint_id
-                )
+                ON wa.assignment_id = latest_wa.latest_assignment_id
 
             LEFT JOIN users w
-                ON w.user_id=wa.worker_id
+                ON w.user_id = wa.worker_id
 
-            WHERE c.resident_id=%s
+            WHERE c.resident_id = %s
             ORDER BY c.created_at DESC
         """, (uid,))
 
-        st.dataframe(
-            pd.DataFrame(rows),
-            use_container_width=True,
-            hide_index=True
-        )
+        if rows:
+            st.dataframe(
+                pd.DataFrame(rows),
+                use_container_width=True,
+                hide_index=True
+            )
+        else:
+            st.info("You have not submitted any complaints yet.")
+
 
     # ---------------- FEEDBACK ----------------
 
